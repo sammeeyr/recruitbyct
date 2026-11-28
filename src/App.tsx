@@ -24,6 +24,7 @@ import { IntakeView } from './components/staff/IntakeView';
 import { DriveSyncView } from './components/staff/DriveSyncView';
 import { AdminControlPanelView } from './components/admin/AdminControlPanelView';
 import { ChatWithDataView } from './components/staff/ChatWithDataView';
+import { CareerPageBuilderView } from './components/staff/CareerPageBuilderView';
 
 // Client view
 import { ClientPortalView } from './components/client/ClientPortalView';
@@ -64,6 +65,8 @@ export const AppContent: React.FC = () => {
         return canAccessAts ? <AdminControlPanelView /> : <RecruiterLoginView />;
       case 'chat-data':
         return canAccessAts ? <ChatWithDataView /> : <RecruiterLoginView />;
+      case 'career-builder':
+        return canAccessAts ? <CareerPageBuilderView /> : <RecruiterLoginView />;
       case 'client-portal':
         return <ClientPortalView />;
       default:

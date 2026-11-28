@@ -350,6 +350,41 @@ export const apiClient = {
       } catch (err: any) {
         return { status: 'error', error: err.message || 'Failed to enrich candidate profile' };
       }
+    },
+
+    async getCareerBranding() {
+      try {
+        const res = await fetch(`${this.atsUrl}/career-page/branding`);
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message };
+      }
+    },
+
+    async saveCareerBranding(brandingData: any) {
+      try {
+        const res = await fetch(`${this.atsUrl}/career-page/branding`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(brandingData)
+        });
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message || 'Failed to persist career branding' };
+      }
+    },
+
+    async updatePlacementOnboarding(placementId: string, onboarding: any, startDate?: string, invoiceStatus?: string) {
+      try {
+        const res = await fetch(`${this.atsUrl}/placements/onboarding`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ placementId, onboarding, startDate, invoiceStatus })
+        });
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message || 'Failed to sync onboarding' };
+      }
     }
   }
 };

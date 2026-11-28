@@ -1,4 +1,4 @@
-import { ActivityLogItem, Application, Candidate, Client, DriveLogItem, JobOrder, KnockoutQuestion, Placement } from '../types';
+import { ActivityLogItem, Application, Candidate, Client, DriveLogItem, JobOrder, KnockoutQuestion, Placement, createDefaultOnboarding } from '../types';
 import { addDays } from '../utils/helpers';
 
 export const INITIAL_CLIENTS: Client[] = [
@@ -499,6 +499,7 @@ export const INITIAL_PLACEMENTS: Placement[] = [
   {
     id: 'p1',
     appId: 'a12',
+    jobId: 'jo1',
     name: 'Samuel Danjuma',
     title: 'Accounts Officer',
     clientId: 'c1',
@@ -506,7 +507,19 @@ export const INITIAL_PLACEMENTS: Placement[] = [
     salary: 380000,
     guarantee: 90,
     invoice: 'Paid',
-    status: 'active'
+    status: 'active',
+    onboarding: {
+      ...createDefaultOnboarding(addDays(-40), 90),
+      events: {
+        offerDate: addDays(-55),
+        startingDate: addDays(-40),
+        probationDays: 90,
+        probationEndDate: addDays(50),
+        probationStatus: 'in_progress',
+        contractType: 'permanent',
+        noticePeriodDays: 30
+      }
+    }
   },
   {
     id: 'p2',
@@ -517,7 +530,36 @@ export const INITIAL_PLACEMENTS: Placement[] = [
     salary: 300000,
     guarantee: 60,
     invoice: 'Paid',
-    status: 'active'
+    status: 'active',
+    onboarding: {
+      ...createDefaultOnboarding(addDays(-75), 60),
+      tasks: [
+        { id: 't1', title: 'Contract signed', completed: true, category: 'documentation' },
+        { id: 't2', title: 'Request documents', completed: true, category: 'documentation' },
+        { id: 't3', title: 'Enroll in insurance', completed: true, category: 'hr_benefits' },
+        { id: 't4', title: 'Starting date', completed: true, category: 'orientation' },
+        { id: 't5', title: 'Welcome & Orientation', completed: true, category: 'orientation' },
+        { id: 't6', title: 'Purchase a laptop', completed: true, category: 'it_setup' },
+        { id: 't7', title: 'Training', completed: true, category: 'training' },
+        { id: 't8', title: 'Probation completed', completed: true, category: 'probation' }
+      ],
+      milestones: [
+        { id: 'm1', stepNumber: 1, title: 'Contract signed', status: 'completed' },
+        { id: 'm2', stepNumber: 2, title: 'First day', status: 'completed' },
+        { id: 'm3', stepNumber: 3, title: 'Welcome & Orientation', status: 'completed' },
+        { id: 'm4', stepNumber: 4, title: 'Training', status: 'completed' },
+        { id: 'm5', stepNumber: 5, title: 'Notice period', status: 'completed' }
+      ],
+      events: {
+        offerDate: addDays(-90),
+        startingDate: addDays(-75),
+        probationDays: 60,
+        probationEndDate: addDays(-15),
+        probationStatus: 'passed',
+        contractType: 'permanent',
+        noticePeriodDays: 30
+      }
+    }
   },
   {
     id: 'p3',
@@ -529,7 +571,19 @@ export const INITIAL_PLACEMENTS: Placement[] = [
     guarantee: 90,
     invoice: 'Sent',
     status: 'left',
-    leftDay: 18
+    leftDay: 18,
+    onboarding: {
+      ...createDefaultOnboarding(addDays(-20), 90),
+      events: {
+        offerDate: addDays(-35),
+        startingDate: addDays(-20),
+        probationDays: 90,
+        probationEndDate: addDays(70),
+        probationStatus: 'failed',
+        contractType: 'permanent',
+        noticePeriodDays: 14
+      }
+    }
   }
 ];
 

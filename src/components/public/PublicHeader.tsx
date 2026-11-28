@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { Logo } from '../common/Logo';
-import { Sun, Moon, ArrowRight, Lock, LayoutDashboard } from 'lucide-react';
+import { Sun, Moon, ArrowRight, Lock, LayoutDashboard, Palette } from 'lucide-react';
 
 export const PublicHeader: React.FC = () => {
   const { view, navigate, theme, toggleTheme } = useApp();
@@ -61,14 +61,25 @@ export const PublicHeader: React.FC = () => {
           <div style={{ width: '1px', height: '18px', background: 'var(--line)', margin: '0 4px' }} />
 
           {canAccessAts ? (
-            <button
-              type="button"
-              onClick={() => navigate('dashboard')}
-              className="btn ghost sm"
-              style={{ fontSize: '13px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
-            >
-              <LayoutDashboard size={13} /> Recruiter ATS <ArrowRight size={13} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => navigate('career-builder')}
+                className="btn ghost sm"
+                title="Open Branded Career Page Studio"
+                style={{ fontSize: '13px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '5px' }}
+              >
+                <Palette size={13} /> Customize Page
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('dashboard')}
+                className="btn ghost sm"
+                style={{ fontSize: '13px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
+              >
+                <LayoutDashboard size={13} /> Recruiter ATS <ArrowRight size={13} />
+              </button>
+            </div>
           ) : (
             <button
               type="button"

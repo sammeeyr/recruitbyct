@@ -20,7 +20,8 @@ import {
   LogOut,
   Sliders,
   Sparkles,
-  Bell
+  Bell,
+  Palette
 } from 'lucide-react';
 import { MobileNav } from '../layout/MobileNav';
 
@@ -57,6 +58,7 @@ export const StaffShell: React.FC<StaffShellProps> = ({
     ['pool', <Users size={18} key="u" />, 'Talent pool'],
     ['chat-data', <Sparkles size={18} key="ai" />, 'AI Copilot'],
     ['job-orders', <Briefcase size={18} key="j" />, 'Job orders'],
+    ['career-builder', <Palette size={18} key="cb" />, 'Career site'],
     ['clients', <Building size={18} key="c" />, 'Clients'],
     ['placements', <Award size={18} key="pl" />, 'Placements'],
     ['intake', <Inbox size={18} key="i" />, 'Intake'],

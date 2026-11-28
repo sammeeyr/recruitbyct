@@ -25,7 +25,11 @@ import {
   Download,
   Lock,
   ArrowRight,
-  Plus
+  Plus,
+  Palette,
+  Globe,
+  Copy,
+  Check
 } from 'lucide-react';
 
 interface RecruiterRecord {
@@ -67,10 +71,10 @@ interface AuditLogRecord {
 }
 
 export const AdminControlPanelView: React.FC = () => {
-  const { clients, jobs, placements, openModal, showToast } = useApp();
+  const { clients, jobs, placements, openModal, showToast, careerBranding, navigate } = useApp();
   const { user } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'recruiters' | 'payments' | 'clients' | 'integrations' | 'logs'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'recruiters' | 'payments' | 'clients' | 'career-page' | 'integrations' | 'logs'>('overview');
   const [loading, setLoading] = useState(false);
 
   // Data from Neon Serverless Postgres
@@ -303,6 +307,15 @@ export const AdminControlPanelView: React.FC = () => {
           onClick={() => setActiveTab('clients')}
         >
           Client Employers ({clients.length})
+        </button>
+        <button
+          type="button"
+          className={`pill ${activeTab === 'career-page' ? 'active' : ''}`}
+          onClick={() => setActiveTab('career-page')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Palette size={14} />
+          Branded Career Site
         </button>
         <button
           type="button"
@@ -754,7 +767,144 @@ export const AdminControlPanelView: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: AUDIT TRAIL LOGS */}
+      {/* TAB 5b: BRANDED CAREER SITE & DOMAIN CONFIGURATION */}
+      {activeTab === 'career-page' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px' }}>
+          <section className="card" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Palette size={20} style={{ color: careerBranding.primaryColor }} />
+                  Branded Career Site Overview
+                </h3>
+                <p className="xs muted" style={{ marginTop: '4px' }}>
+                  Portray company culture, showcase brand values, and connect custom domain with zero code.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn primary sm"
+                onClick={() => navigate('career-builder')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Sliders size={14} /> Open Career Builder Studio
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <span className="xs muted caps" style={{ fontWeight: 600 }}>Active Company Brand</span>
+                <div style={{ fontSize: '15px', fontWeight: 700, marginTop: '4px', color: 'var(--ink)' }}>
+                  {careerBranding.companyName}
+                </div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <span className="xs muted caps" style={{ fontWeight: 600 }}>Visual Theme</span>
+                <div style={{ fontSize: '15px', fontWeight: 700, marginTop: '4px', textTransform: 'capitalize' }}>
+                  {careerBranding.theme.replace('-', ' ')}
+                </div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <span className="xs muted caps" style={{ fontWeight: 600 }}>Primary Brand Color</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+                  <span style={{ width: '16px', height: '16px', borderRadius: '4px', background: careerBranding.primaryColor, border: '1px solid rgba(0,0,0,0.2)' }} />
+                  <span className="mono xs" style={{ fontWeight: 600 }}>{careerBranding.primaryColor}</span>
+                </div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <span className="xs muted caps" style={{ fontWeight: 600 }}>Platform Compatibility</span>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#10B981', marginTop: '4px' }}>
+                  WordPress · Wix · Squarespace
+                </div>
+              </div>
+            </div>
+
+            <div style={{ padding: '16px', borderRadius: '10px', background: 'rgba(2, 132, 199, 0.08)', border: '1px solid rgba(2, 132, 199, 0.25)', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                <Globe size={16} style={{ color: '#0284C7' }} />
+                <strong style={{ fontSize: '14px', color: '#0284C7' }}>Custom Domain Integration</strong>
+                <span className="chip" style={{ background: '#10B981', color: '#fff', fontSize: '10px', padding: '1px 6px', borderRadius: '4px' }}>SSL Active</span>
+              </div>
+              <p className="xs" style={{ margin: '0 0 10px', color: 'var(--ink)' }}>
+                Connected Domain: <strong className="mono">{careerBranding.customDomain || 'careers.recruitbyct.com'}</strong>
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <code className="mono xs" style={{ padding: '4px 8px', background: 'var(--surface)', borderRadius: '4px', border: '1px solid var(--line)' }}>
+                  CNAME {careerBranding.customDomain || 'careers.recruitbyct.com'} &rarr; cname.recruitbyct.com
+                </code>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => navigate('careers')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <ExternalLink size={14} /> Preview Live Careers Page
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => navigate('career-builder')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--ink)', color: 'var(--bg)' }}
+              >
+                Edit Themes & Values &rarr;
+              </button>
+            </div>
+          </section>
+
+          <section className="card" style={{ padding: '24px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>
+              Embeddable Code Snippets
+            </h3>
+            <p className="xs muted" style={{ marginBottom: '16px' }}>
+              Drop your live branded careers board directly onto your corporate site with zero technical resources.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600 }}>WordPress (Shortcode / HTML)</span>
+                  <button
+                    type="button"
+                    className="btn ghost xs"
+                    onClick={() => {
+                      navigator.clipboard.writeText(`[recruitbyct_careers company="${careerBranding.companyName.toLowerCase().replace(/[^a-z0-9]/g, '-')}" theme="${careerBranding.theme}"]\n<iframe src="https://recruitbyct.com/careers?theme=${careerBranding.theme}" width="100%" height="850" frameborder="0"></iframe>`);
+                      showToast('Copied WordPress snippet to clipboard');
+                    }}
+                  >
+                    <Copy size={12} /> Copy
+                  </button>
+                </div>
+                <pre className="mono xs muted" style={{ margin: 0, overflowX: 'auto', maxHeight: '54px' }}>
+                  {`<iframe src="https://recruitbyct.com/careers" width="100%" height="850"></iframe>`}
+                </pre>
+              </div>
+
+              <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: '8px', border: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600 }}>Wix & Squarespace Embed</span>
+                  <button
+                    type="button"
+                    className="btn ghost xs"
+                    onClick={() => {
+                      navigator.clipboard.writeText(`<iframe src="https://recruitbyct.com/careers?theme=${careerBranding.theme}" width="100%" height="900" frameborder="0" style="border:none; width:100%;"></iframe>`);
+                      showToast('Copied Wix/Squarespace snippet to clipboard');
+                    }}
+                  >
+                    <Copy size={12} /> Copy
+                  </button>
+                </div>
+                <pre className="mono xs muted" style={{ margin: 0, overflowX: 'auto', maxHeight: '54px' }}>
+                  {`<iframe src="https://recruitbyct.com/careers" width="100%" height="900"></iframe>`}
+                </pre>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
       {activeTab === 'logs' && (
         <div className="tbl">
           <table>

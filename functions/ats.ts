@@ -2410,6 +2410,164 @@ Here is an overview of your recruitment pipeline:
       );
     }
 
+    // 24. GET /career-page/branding - Fetch Persisted Branded Career Page Configuration
+    if (path === "/career-page/branding" && method === "GET") {
+      try {
+        await sql`
+          CREATE TABLE IF NOT EXISTS career_page_branding (
+            id VARCHAR(50) PRIMARY KEY DEFAULT 'default',
+            data JSONB NOT NULL,
+            updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+          );
+        `;
+        const rows = await sql`
+          SELECT data, updated_at FROM career_page_branding WHERE id = 'default' LIMIT 1;
+        `;
+        if (rows.length > 0) {
+          return Response.json(
+            { status: "success", branding: rows[0].data, updatedAt: rows[0].updated_at },
+            { headers: corsHeaders }
+          );
+        }
+        return Response.json({ status: "default", branding: null }, { headers: corsHeaders });
+      } catch (e: any) {
+        return Response.json({ status: "error", error: e.message }, { status: 500, headers: corsHeaders });
+      }
+    }
+
+    // 25. POST /career-page/branding - Persist Branded Career Page Configuration & Domain
+    if (path === "/career-page/branding" && method === "POST") {
+      try {
+        const body = await req.json();
+        await sql`
+          CREATE TABLE IF NOT EXISTS career_page_branding (
+            id VARCHAR(50) PRIMARY KEY DEFAULT 'default',
+            data JSONB NOT NULL,
+            updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+          );
+        `;
+        await sql`
+          INSERT INTO career_page_branding (id, data, updated_at)
+          VALUES ('default', ${JSON.stringify(body)}, NOW())
+          ON CONFLICT (id) DO UPDATE
+          SET data = ${JSON.stringify(body)}, updated_at = NOW();
+        `;
+
+        try {
+          await sql`
+            INSERT INTO audit_logs (id, event, message, metadata, created_at)
+            VALUES (
+              ${'aud_' + Date.now().toString(36)},
+              'career_branding_updated',
+              ${`Career branding saved for ${body.companyName || 'brand'} (Theme: ${body.theme || 'default'})`},
+              ${JSON.stringify({ theme: body.theme, domain: body.customDomain, primaryColor: body.primaryColor })},
+              NOW()
+            );
+          `;
+        } catch {}
+
+        return Response.json(
+          { status: "success", message: "Career branding successfully persisted", branding: body },
+          { headers: corsHeaders }
+        );
+      } catch (e: any) {
+        return Response.json({ status: "error", error: e.message }, { status: 500, headers: corsHeaders });
+      }
+    }
+
+    // 26. GET /placements - List placements with onboarding details
+    if (path === "/placements" && method === "GET") {
+      try {
+        await sql`
+          CREATE TABLE IF NOT EXISTS placements (
+            id VARCHAR(50) PRIMARY KEY,
+            application_id VARCHAR(50),
+            job_id VARCHAR(50),
+            candidate_id VARCHAR(50),
+            client_id VARCHAR(50),
+            candidate_name VARCHAR(255) NOT NULL,
+            role_title VARCHAR(255) NOT NULL,
+            start_date DATE NOT NULL,
+            monthly_salary NUMERIC(12, 2) NOT NULL,
+            fee_amount NUMERIC(12, 2) NOT NULL,
+            guarantee_days INTEGER NOT NULL DEFAULT 90,
+            invoice_status VARCHAR(32) NOT NULL DEFAULT 'Draft',
+            status VARCHAR(32) NOT NULL DEFAULT 'active',
+            left_day INTEGER,
+            onboarding_data JSONB,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+        `;
+        const rows = await sql`
+          SELECT * FROM placements ORDER BY created_at DESC;
+        `;
+        return Response.json({ status: "success", placements: rows }, { headers: corsHeaders });
+      } catch (e: any) {
+        return Response.json({ status: "error", error: e.message }, { status: 500, headers: corsHeaders });
+      }
+    }
+
+    // 27. PATCH /placements/onboarding - Update candidate onboarding progression and events
+    if (path === "/placements/onboarding" && method === "PATCH") {
+      try {
+        const body = await req.json();
+        const { placementId, onboarding, startDate, invoiceStatus } = body;
+        if (!placementId) {
+          return Response.json({ status: "error", error: "placementId is required" }, { status: 400, headers: corsHeaders });
+        }
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS placements (
+            id VARCHAR(50) PRIMARY KEY,
+            application_id VARCHAR(50),
+            job_id VARCHAR(50),
+            candidate_id VARCHAR(50),
+            client_id VARCHAR(50),
+            candidate_name VARCHAR(255) NOT NULL,
+            role_title VARCHAR(255) NOT NULL,
+            start_date DATE NOT NULL,
+            monthly_salary NUMERIC(12, 2) NOT NULL,
+            fee_amount NUMERIC(12, 2) NOT NULL,
+            guarantee_days INTEGER NOT NULL DEFAULT 90,
+            invoice_status VARCHAR(32) NOT NULL DEFAULT 'Draft',
+            status VARCHAR(32) NOT NULL DEFAULT 'active',
+            left_day INTEGER,
+            onboarding_data JSONB,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+        `;
+
+        await sql`
+          UPDATE placements
+          SET 
+            onboarding_data = COALESCE(${onboarding ? JSON.stringify(onboarding) : null}, onboarding_data),
+            start_date = COALESCE(${startDate ? new Date(startDate).toISOString().split('T')[0] : null}, start_date),
+            invoice_status = COALESCE(${invoiceStatus || null}, invoice_status),
+            updated_at = NOW()
+          WHERE id = ${placementId};
+        `;
+
+        try {
+          await sql`
+            INSERT INTO audit_logs (id, event, message, metadata, created_at)
+            VALUES (
+              ${'aud_' + Date.now().toString(36)},
+              'onboarding_updated',
+              ${`Onboarding progressed for placement #${placementId}`},
+              ${JSON.stringify({ placementId, lastUpdated: new Date().toISOString() })},
+              NOW()
+            );
+          `;
+        } catch {}
+
+        return Response.json({ status: "success", message: "Onboarding progression saved" }, { headers: corsHeaders });
+      } catch (e: any) {
+        return Response.json({ status: "error", error: e.message }, { status: 500, headers: corsHeaders });
+      }
+    }
+
     return Response.json(
       { error: `Route ${method} ${path} not found. Refer to GET / for catalog.` },
       { status: 404, headers: corsHeaders }

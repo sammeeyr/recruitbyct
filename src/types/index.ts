@@ -1,3 +1,13 @@
+import {
+  OnboardingTask,
+  OnboardingMilestone,
+  OnboardingEvents,
+  PlacementOnboarding,
+  JobOnboardingTemplate
+} from './onboarding';
+
+export * from './onboarding';
+
 export type Stage =
   | 'new'
   | 'screening'
@@ -29,7 +39,8 @@ export type View =
   | 'intake'
   | 'client-portal'
   | 'admin'
-  | 'chat-data';
+  | 'chat-data'
+  | 'career-builder';
 
 export interface AiInterviewQuestion {
   id: string;
@@ -115,6 +126,8 @@ export interface JobOrder {
   listingFeeAmount?: number;
   listingFeeRef?: string;
   recruiterEmail?: string;
+  onboardingMilestones?: OnboardingMilestone[];
+  onboardingTasks?: OnboardingTask[];
 }
 
 export interface Candidate {
@@ -166,6 +179,8 @@ export interface Application {
 export interface Placement {
   id: string;
   appId?: string;
+  jobId?: string;
+  candidateId?: string;
   name: string;
   title: string;
   clientId: string;
@@ -175,6 +190,7 @@ export interface Placement {
   invoice: 'Draft' | 'Sent' | 'Paid' | 'Overdue';
   status: 'active' | 'left';
   leftDay?: number;
+  onboarding?: PlacementOnboarding;
 }
 
 export interface DriveLogItem {

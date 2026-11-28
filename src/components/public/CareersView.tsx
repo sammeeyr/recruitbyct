@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { PublicHeader } from './PublicHeader';
 import { PublicFooter } from './PublicFooter';
 import { Logo } from '../common/Logo';
@@ -7,11 +8,12 @@ import { TriStripe } from '../common/TriStripe';
 import { StatusChip } from '../common/StatusChip';
 import { CATEGORIES } from '../../data/mockData';
 import { daysDiff, formatNaira, getJobStatus, STATUS_SORT_ORDER } from '../../utils/helpers';
-import { Search, MapPin } from 'lucide-react';
+import { Search, MapPin, Palette, ArrowRight, Sparkles, Heart } from 'lucide-react';
 import { CareersFilter } from '../../types';
 
 export const CareersView: React.FC = () => {
-  const { jobs, clients, openModal, careersFilter, setCareersFilter } = useApp();
+  const { jobs, clients, openModal, careersFilter, setCareersFilter, careerBranding, navigate } = useApp();
+  const { canAccessAts } = useAuth();
 
   const publishedJobs = useMemo(() => {
     return jobs.filter(j => j.listing.published && j.state !== 'draft');
@@ -85,20 +87,96 @@ export const CareersView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      {/* Recruiter / Admin Live Customization Ribbon */}
+      {canAccessAts && (
+        <aside
+          aria-label="Career page management toolbar"
+          style={{
+            background: '#0B0F19',
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
+            padding: '8px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '12px',
+            color: '#94A3B8',
+            position: 'relative',
+            zIndex: 50
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#F8FAFC', fontWeight: 600 }}>
+              <Palette size={14} style={{ color: careerBranding.primaryColor }} />
+              Live Career Page Studio Active
+            </span>
+            <span>·</span>
+            <span>Theme: <strong style={{ color: '#F1F5F9' }}>{careerBranding.theme}</strong></span>
+            <span>·</span>
+            <span>Brand: <strong style={{ color: '#F1F5F9' }}>{careerBranding.companyName}</strong></span>
+            {careerBranding.customDomain && (
+              <>
+                <span>·</span>
+                <span className="mono" style={{ color: '#38BDF8' }}>{careerBranding.customDomain}</span>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn xs"
+            onClick={() => navigate('career-builder')}
+            style={{
+              background: careerBranding.primaryColor,
+              color: '#fff',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 12px',
+              borderRadius: '6px',
+              fontSize: '12px',
+              fontWeight: 600
+            }}
+          >
+            <Palette size={12} /> Customize Page & Theme
+          </button>
+        </aside>
+      )}
+
       <PublicHeader />
 
-      {/* Hero Section */}
-      <section className="hero">
+      {/* Hero Section - Supports Branded Background Overlay */}
+      <section
+        className="hero"
+        style={
+          careerBranding.heroBgUrl
+            ? {
+                backgroundImage: `linear-gradient(rgba(11, 15, 25, ${careerBranding.heroOverlayOpacity}), rgba(11, 15, 25, ${careerBranding.heroOverlayOpacity})), url("${careerBranding.heroBgUrl}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                color: '#fff'
+              }
+            : undefined
+        }
+      >
         <div className="gut">
           <div className="inner hero-grid">
             <div>
-              <p className="eyebrow">Careers · Nigeria and remote</p>
-              <h1 className="caps">
-                Your next role, tracked from <em>first click</em> to first day.
+              <p
+                className="eyebrow"
+                style={careerBranding.heroBgUrl ? { color: '#38BDF8' } : undefined}
+              >
+                Careers · {careerBranding.companyName}
+              </p>
+              <h1
+                className="caps"
+                style={careerBranding.heroBgUrl ? { color: '#FFFFFF', textShadow: '0 2px 8px rgba(0,0,0,0.6)' } : undefined}
+              >
+                {careerBranding.heroHeadline || 'Western Seaside Resorts'}
               </h1>
-              <p className="lead">
-                Cube Tech Consults places professionals with vetted employers. Apply once,
-                get a reference number, and check where you stand whenever you like.
+              <p
+                className="lead"
+                style={careerBranding.heroBgUrl ? { color: '#E2E8F0', textShadow: '0 1px 4px rgba(0,0,0,0.5)' } : undefined}
+              >
+                {careerBranding.heroSubtitle || careerBranding.tagline || "We're looking for great people to join our growing team."}
               </p>
 
               <form className="searchbar" onSubmit={handleSearchSubmit} role="search">
@@ -136,33 +214,125 @@ export const CareersView: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <button className="btn primary" type="submit">
+                <button
+                  className="btn primary"
+                  type="submit"
+                  style={{ background: careerBranding.primaryColor, borderColor: careerBranding.primaryColor }}
+                >
                   <Search size={16} /> Search roles
                 </button>
               </form>
             </div>
 
             <div className="hero-mark">
-              <img
-                src="/logo.png"
-                alt="Cube Tech Consults — Customer Excellence & Consulting"
-                style={{
-                  maxWidth: '360px',
-                  width: '100%',
-                  height: 'auto',
-                  borderRadius: '10px',
-                  boxShadow: '0 12px 36px rgba(0, 0, 0, 0.5)',
-                  border: '1px solid #26262A',
-                  display: 'block'
-                }}
-                loading="eager"
-                decoding="async"
-              />
+              {careerBranding.logoUrl ? (
+                <img
+                  src={careerBranding.logoUrl}
+                  alt={`${careerBranding.companyName} Logo`}
+                  style={{
+                    maxWidth: '320px',
+                    width: '100%',
+                    height: 'auto',
+                    borderRadius: '12px',
+                    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    display: 'block'
+                  }}
+                  loading="eager"
+                  decoding="async"
+                />
+              ) : (
+                <img
+                  src="/logo.png"
+                  alt="Cube Tech Consults — Customer Excellence & Consulting"
+                  style={{
+                    maxWidth: '360px',
+                    width: '100%',
+                    height: 'auto',
+                    borderRadius: '10px',
+                    boxShadow: '0 12px 36px rgba(0, 0, 0, 0.5)',
+                    border: '1px solid #26262A',
+                    display: 'block'
+                  }}
+                  loading="eager"
+                  decoding="async"
+                />
+              )}
             </div>
           </div>
         </div>
         <TriStripe />
       </section>
+
+      {/* Culture & Company Values Showcase */}
+      {careerBranding.values && careerBranding.values.length > 0 && (
+        <section
+          className="section gut"
+          style={{
+            background: 'var(--surface)',
+            borderBottom: '1px solid var(--line)'
+          }}
+        >
+          <div className="inner">
+            <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 32px' }}>
+              <p className="eyebrow" style={{ color: careerBranding.primaryColor, fontWeight: 700 }}>
+                Our Culture & Core Values
+              </p>
+              <h2 style={{ fontSize: '28px', fontWeight: 800, margin: '8px 0 12px' }}>
+                Why Top Talent Choose {careerBranding.companyName}
+              </h2>
+              <p className="muted" style={{ fontSize: '15px', lineHeight: '1.6' }}>
+                {careerBranding.cultureDescription}
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gap: '20px'
+              }}
+            >
+              {careerBranding.values.map((v, i) => (
+                <div
+                  key={v.id || i}
+                  className="card"
+                  style={{
+                    padding: '24px',
+                    borderRadius: '14px',
+                    background: 'var(--bg)',
+                    border: '1px solid var(--line)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      background: `${careerBranding.primaryColor}18`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: careerBranding.primaryColor
+                    }}
+                  >
+                    <Heart size={20} />
+                  </div>
+                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: 0, color: 'var(--ink)' }}>
+                    {v.title}
+                  </h3>
+                  <p className="xs muted" style={{ lineHeight: '1.6', margin: 0 }}>
+                    {v.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Roles Section */}
       <section className="section gut">

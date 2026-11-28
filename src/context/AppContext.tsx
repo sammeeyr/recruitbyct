@@ -12,6 +12,13 @@ import {
   DriveLogItem,
   JobOrder,
   Placement,
+  OnboardingTask,
+  OnboardingMilestone,
+  OnboardingEvents,
+  PlacementOnboarding,
+  createDefaultOnboarding,
+  DEFAULT_ONBOARDING_TASKS,
+  DEFAULT_ONBOARDING_MILESTONES,
   PoolFilter,
   Stage,
   Surface,
@@ -43,6 +50,7 @@ import {
 } from '../utils/aiInterviewHelper';
 import { getUnreadNotificationCount, addStoredNotification } from '../utils/notificationHelper';
 import { enrichCandidateProfile } from '../utils/candidateEnrichmentHelper';
+import { CareerPageBranding, DEFAULT_CAREER_BRANDING } from '../types/careerPage';
 import { apiClient } from '../services/apiClient';
 import confetti from 'canvas-confetti';
 
@@ -208,6 +216,18 @@ interface AppContextType {
   // Candidate Profile Enrichment (20+ Platforms)
   enrichCandidate: (candidateId: string) => Promise<Candidate | null>;
 
+  // Candidate Onboarding & Placement Management
+  updatePlacementOnboardingTasks: (placementId: string, tasks: OnboardingTask[]) => void;
+  updatePlacementOnboardingMilestones: (placementId: string, milestones: OnboardingMilestone[]) => void;
+  updatePlacementOnboardingEvents: (placementId: string, events: Partial<OnboardingEvents>) => void;
+  updateJobOnboardingTemplate: (jobId: string, milestones: OnboardingMilestone[], tasks?: OnboardingTask[]) => void;
+  sendOnboardingWelcomeAlert: (placement: Placement) => Promise<void>;
+
+  // Branded Career Page Studio
+  careerBranding: CareerPageBranding;
+  updateCareerBranding: (updates: Partial<CareerPageBranding>) => Promise<void>;
+  resetCareerBranding: () => void;
+
   // System
   resetAllData: () => void;
 }
@@ -232,6 +252,7 @@ export function pathToView(pathname: string): View {
   if (clean === '/dashboard/drive-sync' || clean === '/drive-sync') return 'drive-sync';
   if (clean === '/admin' || clean === '/dashboard/admin' || clean === '/control-panel') return 'admin';
   if (clean === '/chat-data' || clean === '/ai-copilot' || clean === '/dashboard/ai-chat' || clean === '/dashboard/chat-data') return 'chat-data';
+  if (clean === '/career-builder' || clean === '/branding' || clean === '/career-studio') return 'career-builder';
   return 'careers';
 }
 
@@ -242,15 +263,11 @@ export function viewToPath(view: View): string {
     case 'track':
       return '/careers/track';
     case 'onboard':
-      return '/onboard';
+      return '/recruiter-onboarding';
     case 'login':
       return '/login';
     case 'interview':
       return '/interview';
-    case 'admin':
-      return '/admin';
-    case 'chat-data':
-      return '/dashboard/chat-data';
     case 'dashboard':
       return '/dashboard';
     case 'pipeline':
@@ -269,6 +286,12 @@ export function viewToPath(view: View): string {
       return '/dashboard/drive-sync';
     case 'client-portal':
       return '/portal';
+    case 'admin':
+      return '/admin';
+    case 'chat-data':
+      return '/dashboard/chat-data';
+    case 'career-builder':
+      return '/career-builder';
     default:
       return '/careers';
   }
@@ -296,6 +319,7 @@ const VIEW_SURFACE_MAP: Record<View, Surface> = {
   'drive-sync': 'staff',
   intake: 'staff',
   'chat-data': 'staff',
+  'career-builder': 'staff',
   'client-portal': 'client'
 };
 
@@ -414,6 +438,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [driveConnected, setDriveConnected] = useState<boolean>(true);
   const [sheetLogging, setSheetLogging] = useState<boolean>(true);
   const [formBatchIndex, setFormBatchIndex] = useState<number>(0);
+  const [careerBranding, setCareerBranding] = useState<CareerPageBranding>(() =>
+    loadStorage('ctc_career_branding', DEFAULT_CAREER_BRANDING)
+  );
 
   // Live Sync with Neon Serverless Postgres Backend
   useEffect(() => {
@@ -537,6 +564,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }));
             setApplications(mappedApps);
             saveStorage('apps', mappedApps);
+          }
+        }
+
+        // 5. Fetch career page branding from Neon Postgres
+        const brandingRes = await fetch(`${NEON_ATS_API}/career-page/branding`);
+        if (brandingRes.ok) {
+          const brandingData = await brandingRes.json();
+          if (brandingData.branding && isMounted) {
+            setCareerBranding(prev => ({ ...prev, ...brandingData.branding }));
+            saveStorage('ctc_career_branding', { ...careerBranding, ...brandingData.branding });
+          }
+        }
+
+        // 6. Fetch live placements from Neon Postgres
+        const placementsRes = await fetch(`${NEON_ATS_API}/placements`);
+        if (placementsRes.ok) {
+          const placementsData = await placementsRes.json();
+          if (Array.isArray(placementsData.placements) && placementsData.placements.length > 0 && isMounted) {
+            const mappedPlacements: Placement[] = placementsData.placements.map((p: any) => ({
+              id: String(p.id),
+              appId: p.application_id || undefined,
+              jobId: p.job_id || undefined,
+              candidateId: p.candidate_id || undefined,
+              name: p.candidate_name,
+              title: p.role_title,
+              clientId: p.client_id || 'c1',
+              start: p.start_date ? String(p.start_date).split('T')[0] : '2026-11-09',
+              salary: Number(p.monthly_salary) || 300000,
+              guarantee: Number(p.guarantee_days) || 90,
+              invoice: p.invoice_status || 'Draft',
+              status: p.status || 'active',
+              leftDay: p.left_day ? Number(p.left_day) : undefined,
+              onboarding: p.onboarding_data || createDefaultOnboarding(p.start_date, p.guarantee_days)
+            }));
+            setPlacements(mappedPlacements);
+            saveStorage('placements', mappedPlacements);
           }
         }
       } catch (err) {
@@ -688,19 +751,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const c = candidates.find(x => x.id === app.candId);
     if (!j || !c) return;
     const clientObj = clients.find(cl => cl.id === j.clientId);
+    const guaranteeDays = clientObj ? clientObj.guarantee : 90;
+    const defaultOnboarding = createDefaultOnboarding(addDays(30), guaranteeDays);
+
+    // If job has custom milestones or tasks, inherit them
+    if (j.onboardingMilestones && j.onboardingMilestones.length > 0) {
+      defaultOnboarding.milestones = JSON.parse(JSON.stringify(j.onboardingMilestones));
+    }
+    if (j.onboardingTasks && j.onboardingTasks.length > 0) {
+      defaultOnboarding.tasks = JSON.parse(JSON.stringify(j.onboardingTasks));
+    }
+
     const newPlacement: Placement = {
       id: nextId('p'),
       appId: app.id,
+      jobId: j.id,
+      candidateId: c.id,
       name: c.name,
       title: j.title,
       clientId: clientObj ? clientObj.id : 'c1',
       start: addDays(30),
       salary: Math.round((j.salary[0] + j.salary[1]) / 2),
-      guarantee: clientObj ? clientObj.guarantee : 90,
+      guarantee: guaranteeDays,
       invoice: 'Draft',
-      status: 'active'
+      status: 'active',
+      onboarding: defaultOnboarding
     };
     setPlacements(prev => [newPlacement, ...prev]);
+
+    logActivity(`Candidate placed: ${c.name} as ${j.title}. Onboarding milestones initialized.`);
+    addStoredNotification({
+      type: 'placement',
+      title: 'New Placement & Onboarding Started',
+      message: `${c.name} has been placed as ${j.title} at ${clientObj?.name || 'Client'}. Onboarding checklist initialized.`,
+      targetView: 'placements'
+    });
 
     // Mark job filled if was open
     if (j.state === 'open') {
@@ -1385,6 +1470,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return enrichedCandidate;
   };
 
+  // 3e. Branded Career Page Studio
+  const updateCareerBranding = async (updates: Partial<CareerPageBranding>) => {
+    setCareerBranding(prev => {
+      const next = { ...prev, ...updates };
+      saveStorage('ctc_career_branding', next);
+      return next;
+    });
+
+    logActivity('Updated Branded Career Page styling and custom domain');
+    showToast('Career Page branding saved successfully.');
+
+    // Background sync to Neon Postgres
+    fetch(`${NEON_ATS_API}/career-page/branding`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates)
+    }).catch(e => console.warn('[Branding Sync Notice]', e));
+  };
+
+  const resetCareerBranding = () => {
+    setCareerBranding(DEFAULT_CAREER_BRANDING);
+    saveStorage('ctc_career_branding', DEFAULT_CAREER_BRANDING);
+    showToast('Career Page branding reset to defaults.');
+  };
+
   // 4. Batch import shortlisted candidates from Resume Scanner
   const importBatchCandidates = (jobId: string, candidatesList: any[]) => {
     const targetJob = jobs.find(j => j.id === jobId);
@@ -1738,6 +1848,124 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Invoice marked ${invoice}.`);
   };
 
+  // Candidate Onboarding & Placement Management
+  const updatePlacementOnboardingTasks = (placementId: string, tasks: OnboardingTask[]) => {
+    let updatedOnboarding: any = null;
+    setPlacements(prev =>
+      prev.map(p => {
+        if (p.id === placementId) {
+          const currentOb = p.onboarding || createDefaultOnboarding(p.start, p.guarantee);
+          updatedOnboarding = {
+            ...currentOb,
+            tasks,
+            lastUpdated: new Date().toISOString()
+          };
+          return {
+            ...p,
+            onboarding: updatedOnboarding
+          };
+        }
+        return p;
+      })
+    );
+    showToast('Onboarding tasks updated.');
+
+    if (updatedOnboarding) {
+      apiClient.neonFunctions.updatePlacementOnboarding(placementId, updatedOnboarding).catch(() => {});
+    }
+  };
+
+  const updatePlacementOnboardingMilestones = (placementId: string, milestones: OnboardingMilestone[]) => {
+    let updatedOnboarding: any = null;
+    setPlacements(prev =>
+      prev.map(p => {
+        if (p.id === placementId) {
+          const currentOb = p.onboarding || createDefaultOnboarding(p.start, p.guarantee);
+          updatedOnboarding = {
+            ...currentOb,
+            milestones,
+            lastUpdated: new Date().toISOString()
+          };
+          return {
+            ...p,
+            onboarding: updatedOnboarding
+          };
+        }
+        return p;
+      })
+    );
+    showToast('Onboarding milestone progression saved.');
+
+    if (updatedOnboarding) {
+      apiClient.neonFunctions.updatePlacementOnboarding(placementId, updatedOnboarding).catch(() => {});
+    }
+  };
+
+  const updatePlacementOnboardingEvents = (placementId: string, events: Partial<OnboardingEvents>) => {
+    let updatedOnboarding: any = null;
+    let newStart: string | undefined = undefined;
+    setPlacements(prev =>
+      prev.map(p => {
+        if (p.id === placementId) {
+          const currentOb = p.onboarding || createDefaultOnboarding(p.start, p.guarantee);
+          const nextEvents = { ...currentOb.events, ...events };
+          newStart = events.startingDate || p.start;
+          updatedOnboarding = {
+            ...currentOb,
+            events: nextEvents,
+            lastUpdated: new Date().toISOString()
+          };
+          return {
+            ...p,
+            start: newStart,
+            onboarding: updatedOnboarding
+          };
+        }
+        return p;
+      })
+    );
+    showToast('Onboarding dates and probation events updated.');
+
+    if (updatedOnboarding) {
+      apiClient.neonFunctions.updatePlacementOnboarding(placementId, updatedOnboarding, newStart).catch(() => {});
+    }
+  };
+
+  const updateJobOnboardingTemplate = (jobId: string, milestones: OnboardingMilestone[], tasks?: OnboardingTask[]) => {
+    setJobs(prev =>
+      prev.map(j => {
+        if (j.id === jobId) {
+          return {
+            ...j,
+            onboardingMilestones: milestones,
+            onboardingTasks: tasks || j.onboardingTasks
+          };
+        }
+        return j;
+      })
+    );
+    logActivity(`Customized onboarding milestones template for job order #${jobId}`);
+    showToast('Job onboarding milestones template saved.');
+  };
+
+  const sendOnboardingWelcomeAlert = async (placement: Placement) => {
+    const candidate = candidates.find(c => c.name === placement.name || c.id === placement.candidateId);
+    const phone = candidate?.phone || '+2348012345678';
+
+    try {
+      await apiClient.sendStatusAlert(
+        phone,
+        placement.name,
+        placement.title,
+        'Onboarding & First Day Welcome'
+      );
+      logActivity(`Welcome notification sent to ${placement.name} (${phone}) for ${placement.title}`);
+      showToast(`Welcome message delivered to ${placement.name} via Termii SMS & WhatsApp.`);
+    } catch {
+      showToast(`Welcome notification queued for ${placement.name}.`);
+    }
+  };
+
   const openReplacementSearch = (placementId: string) => {
     const pl = placements.find(p => p.id === placementId);
     if (!pl) return;
@@ -2022,6 +2250,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateClient,
         deleteClient,
         enrichCandidate,
+        updatePlacementOnboardingTasks,
+        updatePlacementOnboardingMilestones,
+        updatePlacementOnboardingEvents,
+        updateJobOnboardingTemplate,
+        sendOnboardingWelcomeAlert,
+        careerBranding,
+        updateCareerBranding,
+        resetCareerBranding,
         resetAllData
       }}
     >
