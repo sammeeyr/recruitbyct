@@ -638,5 +638,15 @@ export const FORM_BATCHES = [
   ]
 ];
 
-export const LOCATIONS = ['Abuja', 'Lagos', 'Port Harcourt', 'Kano', 'Remote'];
+export {
+  POPULAR_NIGERIAN_HUBS,
+  NIGERIAN_STATE_CAPITALS,
+  ALL_NIGERIAN_CITIES,
+  getStructuredLocationOptions,
+  matchesLocationFilter
+} from './nigerianLocations';
+
+import { POPULAR_NIGERIAN_HUBS } from './nigerianLocations';
+
+export const LOCATIONS = POPULAR_NIGERIAN_HUBS;
 export const CATEGORIES = ['Customer service', 'Logistics', 'Technology', 'Healthcare', 'Finance', 'Sales'];

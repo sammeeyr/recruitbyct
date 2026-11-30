@@ -385,6 +385,29 @@ export const apiClient = {
       } catch (err: any) {
         return { status: 'error', error: err.message || 'Failed to sync onboarding' };
       }
+    },
+
+    async getLocations() {
+      try {
+        const res = await fetch(`${this.atsUrl}/locations`);
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message };
+      }
+    },
+
+    async getJobs(filters?: { location?: string; category?: string; role?: string }) {
+      try {
+        const params = new URLSearchParams();
+        if (filters?.role) params.set('role', filters.role);
+        if (filters?.location) params.set('location', filters.location);
+        if (filters?.category) params.set('category', filters.category);
+        const qs = params.toString() ? `?${params.toString()}` : '';
+        const res = await fetch(`${this.atsUrl}/jobs${qs}`);
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message };
+      }
     }
   }
 };

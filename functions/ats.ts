@@ -60,6 +60,7 @@ export default async function handler(req: Request): Promise<Response> {
             "GET    /roles              - List all system roles in database",
             "GET    /users              - List registered administrator and user accounts",
             "GET    /clients            - List corporate client employers",
+            "GET    /locations          - Directory of all 36 Nigerian state capitals, major cities, and hubs",
           ],
           timestamp: new Date().toISOString(),
         },
@@ -67,42 +68,200 @@ export default async function handler(req: Request): Promise<Response> {
       );
     }
 
-    // 2. GET /jobs - Query Job Orders
+    // 2. GET /jobs - Query Job Orders (with location and category filtering)
     if (path === "/jobs" && method === "GET") {
       const role = url.searchParams.get("role") || "candidate";
       const category = url.searchParams.get("category");
       const location = url.searchParams.get("location");
+      const locFilter = location && location.trim() ? `%${location.trim().toLowerCase()}%` : null;
+      const catFilter = category && category.trim() ? `%${category.trim().toLowerCase()}%` : null;
 
       let jobs: any[];
       if (role === "recruiter" || role === "admin" || role === "agency_admin") {
-        // Recruiters see all orders including drafts and listing fee payment statuses
-        jobs = await sql`
-          SELECT 
-            id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
-            state, approved, is_published, is_confidential, show_salary,
-            summary, recruiter_email, listing_fee_paid, listing_fee_ref, listing_fee_amount,
-            duties, must_have_skills, nice_to_have_skills, created_at, updated_at
-          FROM job_orders
-          ORDER BY created_at DESC
-        `;
+        if (locFilter && catFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, recruiter_email, listing_fee_paid, listing_fee_ref, listing_fee_amount,
+              duties, must_have_skills, nice_to_have_skills, created_at, updated_at
+            FROM job_orders
+            WHERE LOWER(location) LIKE ${locFilter} AND LOWER(category) LIKE ${catFilter}
+            ORDER BY created_at DESC
+          `;
+        } else if (locFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, recruiter_email, listing_fee_paid, listing_fee_ref, listing_fee_amount,
+              duties, must_have_skills, nice_to_have_skills, created_at, updated_at
+            FROM job_orders
+            WHERE LOWER(location) LIKE ${locFilter}
+            ORDER BY created_at DESC
+          `;
+        } else if (catFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, recruiter_email, listing_fee_paid, listing_fee_ref, listing_fee_amount,
+              duties, must_have_skills, nice_to_have_skills, created_at, updated_at
+            FROM job_orders
+            WHERE LOWER(category) LIKE ${catFilter}
+            ORDER BY created_at DESC
+          `;
+        } else {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, recruiter_email, listing_fee_paid, listing_fee_ref, listing_fee_amount,
+              duties, must_have_skills, nice_to_have_skills, created_at, updated_at
+            FROM job_orders
+            ORDER BY created_at DESC
+          `;
+        }
       } else {
-        // Candidates and clients only see live, published jobs
-        jobs = await sql`
-          SELECT 
-            id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
-            state, approved, is_published, is_confidential, show_salary,
-            summary, duties, must_have_skills, nice_to_have_skills, created_at
-          FROM job_orders
-          WHERE is_published = TRUE AND state = 'open'
-          ORDER BY created_at DESC
-        `;
+        if (locFilter && catFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, duties, must_have_skills, nice_to_have_skills, created_at
+            FROM job_orders
+            WHERE is_published = TRUE AND state = 'open'
+              AND LOWER(location) LIKE ${locFilter}
+              AND LOWER(category) LIKE ${catFilter}
+            ORDER BY created_at DESC
+          `;
+        } else if (locFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, duties, must_have_skills, nice_to_have_skills, created_at
+            FROM job_orders
+            WHERE is_published = TRUE AND state = 'open'
+              AND LOWER(location) LIKE ${locFilter}
+            ORDER BY created_at DESC
+          `;
+        } else if (catFilter) {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, duties, must_have_skills, nice_to_have_skills, created_at
+            FROM job_orders
+            WHERE is_published = TRUE AND state = 'open'
+              AND LOWER(category) LIKE ${catFilter}
+            ORDER BY created_at DESC
+          `;
+        } else {
+          jobs = await sql`
+            SELECT 
+              id, client_id, title, slug, location, work_type, category, salary_min, salary_max,
+              state, approved, is_published, is_confidential, show_salary,
+              summary, duties, must_have_skills, nice_to_have_skills, created_at
+            FROM job_orders
+            WHERE is_published = TRUE AND state = 'open'
+            ORDER BY created_at DESC
+          `;
+        }
       }
 
       return Response.json(
         {
           count: jobs.length,
           role,
+          filter: { location: location || null, category: category || null },
           jobs,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
+    // 2a. GET /locations - Directory of Nigerian State Capitals and Major Commercial Hubs
+    if (path === "/locations" && method === "GET") {
+      const stateCapitals = [
+        { state: "Abia", capital: "Umuahia", region: "South East" },
+        { state: "Adamawa", capital: "Yola", region: "North East" },
+        { state: "Akwa Ibom", capital: "Uyo", region: "South South" },
+        { state: "Anambra", capital: "Awka", region: "South East" },
+        { state: "Bauchi", capital: "Bauchi", region: "North East" },
+        { state: "Bayelsa", capital: "Yenagoa", region: "South South" },
+        { state: "Benue", capital: "Makurdi", region: "North Central" },
+        { state: "Borno", capital: "Maiduguri", region: "North East" },
+        { state: "Cross River", capital: "Calabar", region: "South South" },
+        { state: "Delta", capital: "Asaba", region: "South South" },
+        { state: "Ebonyi", capital: "Abakaliki", region: "South East" },
+        { state: "Edo", capital: "Benin City", region: "South South" },
+        { state: "Ekiti", capital: "Ado-Ekiti", region: "South West" },
+        { state: "Enugu", capital: "Enugu", region: "South East" },
+        { state: "Federal Capital Territory", capital: "Abuja", region: "North Central" },
+        { state: "Gombe", capital: "Gombe", region: "North East" },
+        { state: "Imo", capital: "Owerri", region: "South East" },
+        { state: "Jigawa", capital: "Dutse", region: "North West" },
+        { state: "Kaduna", capital: "Kaduna", region: "North West" },
+        { state: "Kano", capital: "Kano", region: "North West" },
+        { state: "Katsina", capital: "Katsina", region: "North West" },
+        { state: "Kebbi", capital: "Birnin Kebbi", region: "North West" },
+        { state: "Kogi", capital: "Lokoja", region: "North Central" },
+        { state: "Kwara", capital: "Ilorin", region: "North Central" },
+        { state: "Lagos", capital: "Ikeja", region: "South West" },
+        { state: "Nasarawa", capital: "Lafia", region: "North Central" },
+        { state: "Niger", capital: "Minna", region: "North Central" },
+        { state: "Ogun", capital: "Abeokuta", region: "South West" },
+        { state: "Ondo", capital: "Akure", region: "South West" },
+        { state: "Osun", capital: "Osogbo", region: "South West" },
+        { state: "Oyo", capital: "Ibadan", region: "South West" },
+        { state: "Plateau", capital: "Jos", region: "North Central" },
+        { state: "Rivers", capital: "Port Harcourt", region: "South South" },
+        { state: "Sokoto", capital: "Sokoto", region: "North West" },
+        { state: "Taraba", capital: "Jalingo", region: "North East" },
+        { state: "Yobe", capital: "Damaturu", region: "North East" },
+        { state: "Zamfara", capital: "Gusau", region: "North West" }
+      ];
+
+      const majorHubs = [
+        "Abuja (FCT)",
+        "Lagos (Ikeja / Mainland)",
+        "Lagos (Island / Lekki / VI)",
+        "Port Harcourt, Rivers",
+        "Ibadan, Oyo",
+        "Kano, Kano",
+        "Benin City, Edo",
+        "Enugu, Enugu",
+        "Warri / Asaba, Delta",
+        "Abeokuta / Ota, Ogun",
+        "Onitsha / Awka, Anambra",
+        "Kaduna / Zaria, Kaduna",
+        "Jos, Plateau",
+        "Calabar, Cross River",
+        "Uyo, Akwa Ibom",
+        "Owerri, Imo",
+        "Ilorin, Kwara",
+        "Aba, Abia"
+      ];
+
+      const remote = [
+        "Remote (Nigeria)",
+        "Remote (Worldwide)",
+        "Hybrid (Lagos)",
+        "Hybrid (Abuja)",
+        "Hybrid (Port Harcourt)"
+      ];
+
+      return Response.json(
+        {
+          status: "success",
+          country: "Nigeria",
+          totalStates: 36,
+          fct: "Abuja",
+          majorHubs,
+          stateCapitals,
+          remote,
+          allCapitalsFlat: stateCapitals.map(s => `${s.capital} (${s.state})`)
         },
         { headers: corsHeaders }
       );

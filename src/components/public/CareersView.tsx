@@ -10,6 +10,7 @@ import { CATEGORIES } from '../../data/mockData';
 import { daysDiff, formatNaira, getJobStatus, STATUS_SORT_ORDER } from '../../utils/helpers';
 import { Search, MapPin, Palette, ArrowRight, Sparkles, Heart } from 'lucide-react';
 import { CareersFilter } from '../../types';
+import { getStructuredLocationOptions, matchesLocationFilter } from '../../data/nigerianLocations';
 
 export const CareersView: React.FC = () => {
   const { jobs, clients, openModal, careersFilter, setCareersFilter, careerBranding, navigate } = useApp();
@@ -19,8 +20,9 @@ export const CareersView: React.FC = () => {
     return jobs.filter(j => j.listing.published && j.state !== 'draft');
   }, [jobs]);
 
-  const uniqueLocations = useMemo(() => {
-    return Array.from(new Set(publishedJobs.map(j => j.location)));
+  const structuredLocations = useMemo(() => {
+    const liveJobLocations = publishedJobs.map(j => j.location);
+    return getStructuredLocationOptions(liveJobLocations);
   }, [publishedJobs]);
 
   const filteredJobs = useMemo(() => {
@@ -34,7 +36,7 @@ export const CareersView: React.FC = () => {
       .filter(j => {
         const st = getJobStatus(j);
 
-        if (loc && j.location !== loc) return false;
+        if (loc && !matchesLocationFilter(j.location, loc)) return false;
         if (cat && j.category !== cat) return false;
         if (type && j.type !== type) return false;
 
@@ -205,13 +207,47 @@ export const CareersView: React.FC = () => {
                     onChange={e =>
                       setCareersFilter(prev => ({ ...prev, loc: e.target.value }))
                     }
+                    style={{ minWidth: '180px' }}
                   >
-                    <option value="">All locations</option>
-                    {uniqueLocations.map(l => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
+                    <option value="">All locations (Nigeria & Remote)</option>
+
+                    {/* Major Metropolises & Commercial Hubs */}
+                    <optgroup label="Popular Commercial Metropolises & Hubs">
+                      {structuredLocations.majorHubs.map(hub => (
+                        <option key={hub} value={hub}>
+                          {hub}
+                        </option>
+                      ))}
+                    </optgroup>
+
+                    {/* Remote & Flexible Options */}
+                    <optgroup label="Remote & Flexible Work">
+                      {structuredLocations.remoteOptions.map(r => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </optgroup>
+
+                    {/* All 36 State Capitals (+ States) */}
+                    <optgroup label="All 36 State Capitals">
+                      {structuredLocations.capitals.map(cap => (
+                        <option key={cap} value={cap}>
+                          {cap}
+                        </option>
+                      ))}
+                    </optgroup>
+
+                    {/* Additional Live Listing Locations */}
+                    {structuredLocations.customLiveLocations.length > 0 && (
+                      <optgroup label="Other Locations">
+                        {structuredLocations.customLiveLocations.map(loc => (
+                          <option key={loc} value={loc}>
+                            {loc}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
                 <button
