@@ -230,7 +230,7 @@ export const AdminControlPanelView: React.FC = () => {
             <CreditCard size={16} style={{ color: 'var(--yellow)' }} />
           </div>
           <div style={{ fontSize: '24px', fontWeight: 700, color: '#F5B800' }}>
-            {formatNaira(totalListingRevenue || 10000)}
+            {formatNaira(totalListingRevenue)}
           </div>
           <span className="xs muted" style={{ marginTop: '4px', display: 'block' }}>
             ₦10,000 per published listing via Paystack
@@ -243,7 +243,7 @@ export const AdminControlPanelView: React.FC = () => {
             <DollarSign size={16} style={{ color: '#10B981' }} />
           </div>
           <div style={{ fontSize: '24px', fontWeight: 700, color: '#10B981' }}>
-            {formatNaira(totalPlacementRevenue || 1800000)}
+            {formatNaira(totalPlacementRevenue)}
           </div>
           <span className="xs muted" style={{ marginTop: '4px', display: 'block' }}>
             15% client commission on first-year salary
@@ -256,10 +256,10 @@ export const AdminControlPanelView: React.FC = () => {
             <Users size={16} style={{ color: '#60A5FA' }} />
           </div>
           <div style={{ fontSize: '24px', fontWeight: 700 }}>
-            {recruiters.length || 2}
+            {recruiters.length}
           </div>
           <span className="xs muted" style={{ marginTop: '4px', display: 'block' }}>
-            {recruiters.filter(r => r.status === 'active').length || 2} active · NUBAN verified
+            {recruiters.filter(r => r.status === 'active').length} active · NUBAN verified
           </span>
         </div>
 

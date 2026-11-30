@@ -16,75 +16,24 @@ export interface AppNotification {
 
 const STORAGE_KEY = 'recruitbyct_notifications_v1';
 
-export const INITIAL_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: 'notif_1',
-    type: 'application',
-    title: 'New Candidate Applied',
-    message: 'Tunde Adeleke applied to Customer Experience / Growth Strategist (Abuja). AI Score: 85%.',
-    timestamp: '10 mins ago',
-    read: false,
-    targetView: 'pipeline',
-    metadata: {
-      candidateName: 'Tunde Adeleke',
-      jobTitle: 'Customer Experience / Growth Strategist',
-      score: 85
-    }
-  },
-  {
-    id: 'notif_2',
-    type: 'interview',
-    title: 'AI Screening Interview Completed',
-    message: 'Grace Nwawo finished 24/7 AI Interview. AI Evaluation: 92% (Strong Hire recommendation).',
-    timestamp: '45 mins ago',
-    read: false,
-    targetView: 'job-orders',
-    metadata: {
-      candidateName: 'Grace Nwawo',
-      jobTitle: 'Customer Experience / Growth Strategist',
-      score: 92
-    }
-  },
-  {
-    id: 'notif_3',
-    type: 'syndication',
-    title: 'Syndicated to 2,500+ Channels',
-    message: 'Customer Experience / Growth Strategist is now live on Google for Jobs, Indeed XML, and Jobberman.',
-    timestamp: '2 hours ago',
-    read: true,
-    targetView: 'job-orders'
-  },
-  {
-    id: 'notif_4',
-    type: 'reminder',
-    title: 'Interview Reminder',
-    message: 'Client technical interview with Candidate A-102 scheduled for 2:30 PM today.',
-    timestamp: '3 hours ago',
-    read: true,
-    targetView: 'pipeline'
-  },
-  {
-    id: 'notif_5',
-    type: 'placement',
-    title: 'Placement Fee Invoice Paid',
-    message: 'Listing fee ₦10,000 confirmed for Beauty by Lani Spa via Paystack.',
-    timestamp: 'Yesterday',
-    read: true,
-    targetView: 'placements'
-  }
-];
+export const INITIAL_NOTIFICATIONS: AppNotification[] = [];
 
 export function getStoredNotifications(): AppNotification[] {
   if (typeof window === 'undefined') return INITIAL_NOTIFICATIONS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
-      return INITIAL_NOTIFICATIONS;
+      return [];
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // Invalidate old mock notifications
+    if (Array.isArray(parsed) && parsed.some(n => n.id === 'notif_1' || n.id === 'notif_2')) {
+      localStorage.removeItem(STORAGE_KEY);
+      return [];
+    }
+    return parsed;
   } catch {
-    return INITIAL_NOTIFICATIONS;
+    return [];
   }
 }
 

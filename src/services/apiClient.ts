@@ -374,6 +374,42 @@ export const apiClient = {
       }
     },
 
+    async createPlacement(placementData: {
+      id?: string;
+      appId?: string;
+      jobId?: string;
+      candidateId?: string;
+      clientId?: string;
+      name: string;
+      title: string;
+      start: string;
+      salary: number;
+      guarantee: number;
+      invoice?: string;
+      status?: string;
+      onboarding?: any;
+    }) {
+      try {
+        const res = await fetch(`${this.atsUrl}/placements`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(placementData)
+        });
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message || 'Failed to create placement' };
+      }
+    },
+
+    async getPlacements() {
+      try {
+        const res = await fetch(`${this.atsUrl}/placements`);
+        return await res.json();
+      } catch (err: any) {
+        return { status: 'error', error: err.message, placements: [] };
+      }
+    },
+
     async updatePlacementOnboarding(placementId: string, onboarding: any, startDate?: string, invoiceStatus?: string) {
       try {
         const res = await fetch(`${this.atsUrl}/placements/onboarding`, {

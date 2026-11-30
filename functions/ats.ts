@@ -2667,6 +2667,163 @@ Here is an overview of your recruitment pipeline:
       }
     }
 
+    // 27. POST /placements - Create or register candidate placement
+    if (path === "/placements" && method === "POST") {
+      try {
+        const body = await req.json();
+        const {
+          id,
+          applicationId,
+          appId,
+          jobId,
+          candidateId,
+          clientId,
+          candidateName,
+          name,
+          roleTitle,
+          title,
+          startDate,
+          start,
+          monthlySalary,
+          salary,
+          feeAmount,
+          guaranteeDays,
+          guarantee,
+          invoiceStatus,
+          invoice,
+          status,
+          leftDay,
+          onboarding,
+          onboardingData
+        } = body;
+
+        const placementId = id || ("p_" + Date.now().toString(36));
+        const finalAppId = applicationId || appId || null;
+        const finalJobId = jobId || null;
+        const finalCandId = candidateId || null;
+        const finalClientId = clientId || "c1";
+        const finalName = candidateName || name || "Candidate";
+        const finalTitle = roleTitle || title || "Position";
+        const rawDate = startDate || start;
+        const finalStart = rawDate ? (new Date(rawDate).toISOString().split('T')[0]) : (new Date().toISOString().split('T')[0]);
+        const finalSalary = Number(monthlySalary ?? salary ?? 350000);
+        const finalFee = Number(feeAmount ?? (finalSalary * 0.15));
+        const finalGuarantee = Number(guaranteeDays ?? guarantee ?? 90);
+        const finalInvoice = invoiceStatus || invoice || "Draft";
+        const finalStatus = status || "active";
+        const finalLeftDay = leftDay ? Number(leftDay) : null;
+        const finalOnboarding = onboarding || onboardingData || null;
+
+        await sql`
+          CREATE TABLE IF NOT EXISTS placements (
+            id VARCHAR(50) PRIMARY KEY,
+            application_id VARCHAR(50),
+            job_id VARCHAR(50),
+            candidate_id VARCHAR(50),
+            client_id VARCHAR(50),
+            candidate_name VARCHAR(255) NOT NULL,
+            role_title VARCHAR(255) NOT NULL,
+            start_date DATE NOT NULL,
+            monthly_salary NUMERIC(12, 2) NOT NULL,
+            fee_amount NUMERIC(12, 2) NOT NULL,
+            guarantee_days INTEGER NOT NULL DEFAULT 90,
+            invoice_status VARCHAR(32) NOT NULL DEFAULT 'Draft',
+            status VARCHAR(32) NOT NULL DEFAULT 'active',
+            left_day INTEGER,
+            onboarding_data JSONB,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+        `;
+
+        await sql`
+          INSERT INTO placements (
+            id,
+            application_id,
+            job_id,
+            candidate_id,
+            client_id,
+            candidate_name,
+            role_title,
+            start_date,
+            monthly_salary,
+            fee_amount,
+            guarantee_days,
+            invoice_status,
+            status,
+            left_day,
+            onboarding_data,
+            created_at,
+            updated_at
+          )
+          VALUES (
+            ${placementId},
+            ${finalAppId},
+            ${finalJobId},
+            ${finalCandId},
+            ${finalClientId},
+            ${finalName},
+            ${finalTitle},
+            ${finalStart},
+            ${finalSalary},
+            ${finalFee},
+            ${finalGuarantee},
+            ${finalInvoice},
+            ${finalStatus},
+            ${finalLeftDay},
+            ${finalOnboarding ? JSON.stringify(finalOnboarding) : null},
+            NOW(),
+            NOW()
+          )
+          ON CONFLICT (id) DO UPDATE SET
+            role_title = EXCLUDED.role_title,
+            start_date = EXCLUDED.start_date,
+            monthly_salary = EXCLUDED.monthly_salary,
+            fee_amount = EXCLUDED.fee_amount,
+            guarantee_days = EXCLUDED.guarantee_days,
+            invoice_status = EXCLUDED.invoice_status,
+            status = EXCLUDED.status,
+            left_day = COALESCE(EXCLUDED.left_day, placements.left_day),
+            onboarding_data = COALESCE(EXCLUDED.onboarding_data, placements.onboarding_data),
+            updated_at = NOW();
+        `;
+
+        try {
+          await sql`
+            INSERT INTO activity_logs (event, message, metadata)
+            VALUES (
+              'candidate_placed',
+              ${`Candidate ${finalName} placed as ${finalTitle}`},
+              ${JSON.stringify({ placementId, client: finalClientId, fee: finalFee })}
+            );
+          `;
+        } catch {}
+
+        return Response.json({
+          status: "success",
+          placement: {
+            id: placementId,
+            application_id: finalAppId,
+            job_id: finalJobId,
+            candidate_id: finalCandId,
+            client_id: finalClientId,
+            candidate_name: finalName,
+            role_title: finalTitle,
+            start_date: finalStart,
+            monthly_salary: finalSalary,
+            fee_amount: finalFee,
+            guarantee_days: finalGuarantee,
+            invoice_status: finalInvoice,
+            status: finalStatus,
+            left_day: finalLeftDay,
+            onboarding_data: finalOnboarding
+          }
+        }, { headers: corsHeaders });
+      } catch (e: any) {
+        return Response.json({ status: "error", error: e.message }, { status: 500, headers: corsHeaders });
+      }
+    }
+
     // 27. PATCH /placements/onboarding - Update candidate onboarding progression and events
     if (path === "/placements/onboarding" && method === "PATCH") {
       try {

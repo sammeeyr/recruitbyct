@@ -126,13 +126,9 @@ export const StaffShell: React.FC<StaffShellProps> = ({
           ))}
         </nav>
 
-        {/* Sidebar Footer with Authenticated Profile, Neon Status & Quick Links */}
+        {/* Sidebar Footer with Authenticated Profile & Quick Links */}
         <div className="who" style={{ marginTop: 'auto', borderTop: '1px solid var(--line-on-black)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', display: 'inline-block', boxShadow: '0 0 6px #10B981' }} />
-              <span style={{ fontSize: '11px', color: '#34D399', fontWeight: 600 }}>Neon Live</span>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <button
                 type="button"

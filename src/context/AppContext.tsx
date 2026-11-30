@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ActivityLogItem,
   AiInterviewQuestion,
@@ -230,6 +230,7 @@ interface AppContextType {
 
   // System
   resetAllData: () => void;
+  refreshData: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -354,9 +355,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'recruitbyct_v2_clients',
         'recruitbyct_v2_placements',
         'recruitbyct_v2_driveLogs',
-        'recruitbyct_v2_activityLogs'
+        'recruitbyct_v2_activityLogs',
+        'ctc_clients',
+        'ctc_cands',
+        'ctc_jobs',
+        'ctc_apps',
+        'ctc_placements'
       ];
       legacyKeys.forEach(k => localStorage.removeItem(k));
+
+      // Invalidate if live keys still hold old dummy fixtures
+      const cStr = localStorage.getItem('recruitbyct_live_clients');
+      if (cStr && (cStr.includes('Nexus Microfinance') || cStr.includes('Savanna Logistics'))) {
+        localStorage.removeItem('recruitbyct_live_clients');
+        localStorage.removeItem('recruitbyct_live_jobs');
+        localStorage.removeItem('recruitbyct_live_cands');
+        localStorage.removeItem('recruitbyct_live_apps');
+        localStorage.removeItem('recruitbyct_live_placements');
+        localStorage.removeItem('recruitbyct_live_driveLogs');
+        localStorage.removeItem('recruitbyct_live_activityLogs');
+      }
     } catch {}
   }, []);
 
@@ -414,27 +432,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Main Live Entities State
-  const [clients, setClients] = useState<Client[]>(() => loadStorage('clients', [
-    {
-      id: 'c1',
-      name: 'Cube Tech Consults HQ',
-      industry: 'IT & Professional Services',
-      contact: 'Admin Recruiter (recruitment@cubetechconsults.com)',
-      fee: 15,
-      guarantee: 90
+  // Main Live Entities State - 100% E2E wired to Neon Serverless Postgres
+  const [clients, setClients] = useState<Client[]>(() => {
+    const loaded = loadStorage<Client[]>('clients', []);
+    if (loaded.some(c => c.name === 'Nexus Microfinance Bank' || c.name === 'Savanna Logistics' || c.name === 'Greenfield Health Group' || c.name === 'Arewa Digital')) {
+      return [];
     }
-  ]));
+    return loaded;
+  });
 
-  const [jobs, setJobs] = useState<JobOrder[]>(() => loadStorage('jobs', []));
+  const [jobs, setJobs] = useState<JobOrder[]>(() => {
+    const loaded = loadStorage<JobOrder[]>('jobs', []);
+    if (loaded.some(j => j.id === 'jo1' || j.id === 'jo2' || j.id === 'jo3' || j.id === 'jo4' || j.id === 'jo5')) {
+      return [];
+    }
+    return loaded;
+  });
+
   const [candidates, setCandidates] = useState<Candidate[]>(() => {
-    const loaded = loadStorage('cands', INITIAL_CANDIDATES);
+    const loaded = loadStorage<Candidate[]>('cands', []);
+    if (loaded.some(c => c.id === 'cd1' || c.id === 'cd2' || c.id === 'cd3')) {
+      return [];
+    }
     return loaded.map(c => enrichCandidateProfile(c).enrichedCandidate);
   });
-  const [applications, setApplications] = useState<Application[]>(() => loadStorage('apps', []));
-  const [placements, setPlacements] = useState<Placement[]>(() => loadStorage('placements', []));
-  const [driveLogs, setDriveLogs] = useState<DriveLogItem[]>(() => loadStorage('driveLogs', []));
-  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>(() => loadStorage('activityLogs', []));
+
+  const [applications, setApplications] = useState<Application[]>(() => {
+    const loaded = loadStorage<Application[]>('apps', []);
+    if (loaded.some(a => a.id === 'a1' || a.id === 'a2' || a.id === 'a3')) {
+      return [];
+    }
+    return loaded;
+  });
+
+  const [placements, setPlacements] = useState<Placement[]>(() => {
+    const loaded = loadStorage<Placement[]>('placements', []);
+    if (loaded.some(p => p.id === 'p1' || p.id === 'p2' || p.id === 'p3')) {
+      return [];
+    }
+    return loaded;
+  });
+
+  const [driveLogs, setDriveLogs] = useState<DriveLogItem[]>(() => {
+    const loaded = loadStorage<DriveLogItem[]>('driveLogs', []);
+    if (loaded.some(d => d.id === 'd1' || d.id === 'd2')) {
+      return [];
+    }
+    return loaded;
+  });
+
+  const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>(() => {
+    const loaded = loadStorage<ActivityLogItem[]>('activityLogs', []);
+    if (loaded.some(a => a.m?.includes('Peter Adeyemi applied to Customer Success Lead') || a.m?.includes('Nexus Microfinance Bank'))) {
+      return [];
+    }
+    return loaded;
+  });
+
   const [driveConnected, setDriveConnected] = useState<boolean>(true);
   const [sheetLogging, setSheetLogging] = useState<boolean>(true);
   const [formBatchIndex, setFormBatchIndex] = useState<number>(0);
@@ -443,173 +497,185 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   // Live Sync with Neon Serverless Postgres Backend
-  useEffect(() => {
-    let isMounted = true;
-    async function syncFromNeon() {
-      try {
-        // 1. Fetch live jobs from Neon Postgres
-        const jobsRes = await fetch(`${NEON_ATS_API}/jobs?role=recruiter`);
-        if (jobsRes.ok) {
-          const jobsData = await jobsRes.json();
-          if (Array.isArray(jobsData.jobs) && jobsData.jobs.length > 0 && isMounted) {
-            const mappedJobs: JobOrder[] = jobsData.jobs.map((dbJob: any) => ({
-              id: String(dbJob.id),
-              clientId: dbJob.client_id || 'c1',
-              title: dbJob.title,
-              slug: dbJob.slug || undefined,
-              location: dbJob.location || 'Abuja',
-              type: dbJob.work_type || 'Full-time',
-              category: dbJob.category || 'Customer service',
-              salary: [Number(dbJob.salary_min) || 300000, Number(dbJob.salary_max) || 450000],
-              closes: dbJob.closes_at ? String(dbJob.closes_at).split('T')[0] : addDays(30),
-              state: dbJob.state || 'open',
-              approved: Boolean(dbJob.approved),
-              minYears: Number(dbJob.min_years_experience) || 3,
-              listing: {
-                published: Boolean(dbJob.is_published),
-                confidential: Boolean(dbJob.is_confidential),
-                showSalary: Boolean(dbJob.show_salary ?? true)
-              },
-              summary: dbJob.summary || 'Customer excellence & consulting role at Cube Tech Consults.',
-              duties: Array.isArray(dbJob.duties) && dbJob.duties.length > 0 
-                ? dbJob.duties 
-                : ['Ensure high first-contact resolution for all customer inquiries', 'Audit communication logs and customer escalations'],
-              must: Array.isArray(dbJob.must_have_skills) && dbJob.must_have_skills.length > 0
-                ? dbJob.must_have_skills
-                : [
-                    { label: 'Customer Service & Communication', keys: ['cx', 'communication', 'support'] },
-                    { label: 'CRM & Omnichannel Escalation', keys: ['crm', 'zendesk', 'resolution'] }
-                  ],
-              nice: Array.isArray(dbJob.nice_to_have_skills) ? dbJob.nice_to_have_skills : [],
-              listingFeePaid: Boolean(dbJob.listing_fee_paid),
-              listingFeeAmount: Number(dbJob.listing_fee_amount) || 10000,
-              listingFeeRef: dbJob.listing_fee_ref || '',
-              recruiterEmail: dbJob.recruiter_email || 'recruiter@cubetechconsults.com'
-            }));
-            setJobs(mappedJobs);
-            saveStorage('jobs', mappedJobs);
-          }
+  const syncFromNeon = useCallback(async () => {
+    try {
+      // 1. Fetch live jobs from Neon Postgres
+      const jobsRes = await fetch(`${NEON_ATS_API}/jobs?role=recruiter`);
+      if (jobsRes.ok) {
+        const jobsData = await jobsRes.json();
+        if (Array.isArray(jobsData.jobs)) {
+          const mappedJobs: JobOrder[] = jobsData.jobs.map((dbJob: any) => ({
+            id: String(dbJob.id),
+            clientId: dbJob.client_id || 'c1',
+            title: dbJob.title,
+            slug: dbJob.slug || undefined,
+            location: dbJob.location || 'Abuja',
+            type: dbJob.work_type || 'Full-time',
+            category: dbJob.category || 'Customer service',
+            salary: [Number(dbJob.salary_min) || 300000, Number(dbJob.salary_max) || 450000],
+            closes: dbJob.closes_at ? String(dbJob.closes_at).split('T')[0] : addDays(30),
+            state: dbJob.state || 'open',
+            approved: Boolean(dbJob.approved),
+            minYears: Number(dbJob.min_years_experience) || 3,
+            listing: {
+              published: Boolean(dbJob.is_published),
+              confidential: Boolean(dbJob.is_confidential),
+              showSalary: Boolean(dbJob.show_salary ?? true)
+            },
+            summary: dbJob.summary || 'Customer excellence & consulting role at Cube Tech Consults.',
+            duties: Array.isArray(dbJob.duties) && dbJob.duties.length > 0 
+              ? dbJob.duties 
+              : ['Ensure high first-contact resolution for all customer inquiries', 'Audit communication logs and customer escalations'],
+            must: Array.isArray(dbJob.must_have_skills) && dbJob.must_have_skills.length > 0
+              ? dbJob.must_have_skills
+              : [
+                  { label: 'Customer Service & Communication', keys: ['cx', 'communication', 'support'] },
+                  { label: 'CRM & Omnichannel Escalation', keys: ['crm', 'zendesk', 'resolution'] }
+                ],
+            nice: Array.isArray(dbJob.nice_to_have_skills) ? dbJob.nice_to_have_skills : [],
+            listingFeePaid: Boolean(dbJob.listing_fee_paid),
+            listingFeeAmount: Number(dbJob.listing_fee_amount) || 10000,
+            listingFeeRef: dbJob.listing_fee_ref || '',
+            recruiterEmail: dbJob.recruiter_email || 'recruiter@cubetechconsults.com'
+          }));
+          setJobs(mappedJobs);
+          saveStorage('jobs', mappedJobs);
         }
-
-        // 2. Fetch live candidates from Neon Postgres
-        const candsRes = await fetch(`${NEON_ATS_API}/candidates?role=recruiter`);
-        if (candsRes.ok) {
-          const candsData = await candsRes.json();
-          if (Array.isArray(candsData.candidates) && candsData.candidates.length > 0 && isMounted) {
-            const mappedCands: Candidate[] = candsData.candidates.map((dbCand: any) => ({
-              id: String(dbCand.id),
-              name: dbCand.fullName || dbCand.displayName,
-              headline: dbCand.headline || 'Professional Consultant',
-              loc: dbCand.location || 'Abuja',
-              years: Number(dbCand.yearsExperience) || 0,
-              skills: Array.isArray(dbCand.skills) ? dbCand.skills : [],
-              sal: Number(dbCand.expectedSalary) || 0,
-              avail: Number(dbCand.availabilityDays) || 0,
-              verified: dbCand.lastVerifiedAt ? String(dbCand.lastVerifiedAt).split('T')[0] : '2026-11-09',
-              drive: 'synced',
-              email: dbCand.email || '',
-              phone: dbCand.phone || ''
-            }));
-            setCandidates(mappedCands);
-            saveStorage('cands', mappedCands);
-          }
-        }
-
-        // 3. Fetch live clients from Neon Postgres
-        const clientsRes = await fetch(`${NEON_ATS_API}/clients`);
-        if (clientsRes.ok) {
-          const clientsData = await clientsRes.json();
-          if (Array.isArray(clientsData.clients) && clientsData.clients.length > 0 && isMounted) {
-            const mappedClients: Client[] = clientsData.clients.map((c: any) => ({
-              id: String(c.id),
-              slug: c.slug || undefined,
-              name: c.name,
-              industry: c.industry || 'Corporate',
-              contact: c.contact_name || c.name,
-              contactEmail: c.contact_email || '',
-              email: c.contact_email || 'client@cubetechconsults.com',
-              contactPhone: c.contact_phone || '',
-              phone: c.contact_phone || '',
-              fee: Number(c.fee_percentage) || 15,
-              feePct: Number(c.fee_percentage) || 15,
-              guarantee: Number(c.guarantee_days) || 90,
-              guaranteeDays: Number(c.guarantee_days) || 90,
-              createdAt: c.created_at ? String(c.created_at).split('T')[0] : undefined
-            }));
-            setClients(mappedClients);
-            saveStorage('clients', mappedClients);
-          }
-        }
-
-        // 4. Fetch live applications from Neon Postgres
-        const appsRes = await fetch(`${NEON_ATS_API}/applications`);
-        if (appsRes.ok) {
-          const appsData = await appsRes.json();
-          if (Array.isArray(appsData.applications) && appsData.applications.length > 0 && isMounted) {
-            const mappedApps: Application[] = appsData.applications.map((a: any) => ({
-              id: String(a.id),
-              ref: a.reference_code,
-              jobId: String(a.job_id),
-              candId: String(a.candidate_id),
-              stage: a.stage,
-              applied: a.created_at ? String(a.created_at).split('T')[0] : '2026-11-09',
-              updated: a.updated_at ? String(a.updated_at).split('T')[0] : '2026-11-09',
-              source: a.source || 'Careers portal',
-              answers: a.knockout_answers || {},
-              file: a.resume_file_url || `${a.candidate_name ? a.candidate_name.replace(/\s+/g, '_') : 'Resume'}_CV.pdf`,
-              notes: a.recruiter_notes || '',
-              revealed: Boolean(a.is_revealed_to_client),
-              hold: Boolean(a.is_on_hold),
-              aiInterview: a.ai_interview || undefined
-            }));
-            setApplications(mappedApps);
-            saveStorage('apps', mappedApps);
-          }
-        }
-
-        // 5. Fetch career page branding from Neon Postgres
-        const brandingRes = await fetch(`${NEON_ATS_API}/career-page/branding`);
-        if (brandingRes.ok) {
-          const brandingData = await brandingRes.json();
-          if (brandingData.branding && isMounted) {
-            setCareerBranding(prev => ({ ...prev, ...brandingData.branding }));
-            saveStorage('ctc_career_branding', { ...careerBranding, ...brandingData.branding });
-          }
-        }
-
-        // 6. Fetch live placements from Neon Postgres
-        const placementsRes = await fetch(`${NEON_ATS_API}/placements`);
-        if (placementsRes.ok) {
-          const placementsData = await placementsRes.json();
-          if (Array.isArray(placementsData.placements) && placementsData.placements.length > 0 && isMounted) {
-            const mappedPlacements: Placement[] = placementsData.placements.map((p: any) => ({
-              id: String(p.id),
-              appId: p.application_id || undefined,
-              jobId: p.job_id || undefined,
-              candidateId: p.candidate_id || undefined,
-              name: p.candidate_name,
-              title: p.role_title,
-              clientId: p.client_id || 'c1',
-              start: p.start_date ? String(p.start_date).split('T')[0] : '2026-11-09',
-              salary: Number(p.monthly_salary) || 300000,
-              guarantee: Number(p.guarantee_days) || 90,
-              invoice: p.invoice_status || 'Draft',
-              status: p.status || 'active',
-              leftDay: p.left_day ? Number(p.left_day) : undefined,
-              onboarding: p.onboarding_data || createDefaultOnboarding(p.start_date, p.guarantee_days)
-            }));
-            setPlacements(mappedPlacements);
-            saveStorage('placements', mappedPlacements);
-          }
-        }
-      } catch (err) {
-        console.warn('[Neon Sync] Background live fetch notice:', err);
       }
-    }
 
-    syncFromNeon();
-    return () => { isMounted = false; };
+      // 2. Fetch live candidates from Neon Postgres
+      const candsRes = await fetch(`${NEON_ATS_API}/candidates?role=recruiter`);
+      if (candsRes.ok) {
+        const candsData = await candsRes.json();
+        if (Array.isArray(candsData.candidates)) {
+          const mappedCands: Candidate[] = candsData.candidates.map((dbCand: any) => ({
+            id: String(dbCand.id),
+            name: dbCand.fullName || dbCand.displayName,
+            headline: dbCand.headline || 'Professional Consultant',
+            loc: dbCand.location || 'Abuja',
+            years: Number(dbCand.yearsExperience) || 0,
+            skills: Array.isArray(dbCand.skills) ? dbCand.skills : [],
+            sal: Number(dbCand.expectedSalary) || 0,
+            avail: Number(dbCand.availabilityDays) || 0,
+            verified: dbCand.lastVerifiedAt ? String(dbCand.lastVerifiedAt).split('T')[0] : '2026-11-09',
+            drive: 'synced',
+            email: dbCand.email || '',
+            phone: dbCand.phone || ''
+          }));
+          setCandidates(mappedCands);
+          saveStorage('cands', mappedCands);
+        }
+      }
+
+      // 3. Fetch live clients from Neon Postgres
+      const clientsRes = await fetch(`${NEON_ATS_API}/clients`);
+      if (clientsRes.ok) {
+        const clientsData = await clientsRes.json();
+        if (Array.isArray(clientsData.clients)) {
+          const mappedClients: Client[] = clientsData.clients.map((c: any) => ({
+            id: String(c.id),
+            slug: c.slug || undefined,
+            name: c.name,
+            industry: c.industry || 'Corporate',
+            contact: c.contact_name || c.name,
+            contactEmail: c.contact_email || '',
+            email: c.contact_email || 'client@cubetechconsults.com',
+            contactPhone: c.contact_phone || '',
+            phone: c.contact_phone || '',
+            fee: Number(c.fee_percentage) || 15,
+            feePct: Number(c.fee_percentage) || 15,
+            guarantee: Number(c.guarantee_days) || 90,
+            guaranteeDays: Number(c.guarantee_days) || 90,
+            createdAt: c.created_at ? String(c.created_at).split('T')[0] : undefined
+          }));
+          setClients(mappedClients);
+          saveStorage('clients', mappedClients);
+        }
+      }
+
+      // 4. Fetch live applications from Neon Postgres
+      const appsRes = await fetch(`${NEON_ATS_API}/applications`);
+      if (appsRes.ok) {
+        const appsData = await appsRes.json();
+        if (Array.isArray(appsData.applications)) {
+          const mappedApps: Application[] = appsData.applications.map((a: any) => ({
+            id: String(a.id),
+            ref: a.reference_code,
+            jobId: String(a.job_id),
+            candId: String(a.candidate_id),
+            stage: a.stage,
+            applied: a.created_at ? String(a.created_at).split('T')[0] : '2026-11-09',
+            updated: a.updated_at ? String(a.updated_at).split('T')[0] : '2026-11-09',
+            source: a.source || 'Careers portal',
+            answers: a.knockout_answers || {},
+            file: a.resume_file_url || `${a.candidate_name ? a.candidate_name.replace(/\s+/g, '_') : 'Resume'}_CV.pdf`,
+            notes: a.recruiter_notes || '',
+            revealed: Boolean(a.is_revealed_to_client),
+            hold: Boolean(a.is_on_hold),
+            aiInterview: a.ai_interview || undefined
+          }));
+          setApplications(mappedApps);
+          saveStorage('apps', mappedApps);
+        }
+      }
+
+      // 5. Fetch career page branding from Neon Postgres
+      const brandingRes = await fetch(`${NEON_ATS_API}/career-page/branding`);
+      if (brandingRes.ok) {
+        const brandingData = await brandingRes.json();
+        if (brandingData.branding) {
+          setCareerBranding(prev => ({ ...prev, ...brandingData.branding }));
+          saveStorage('ctc_career_branding', brandingData.branding);
+        }
+      }
+
+      // 6. Fetch live placements from Neon Postgres
+      const placementsRes = await fetch(`${NEON_ATS_API}/placements`);
+      if (placementsRes.ok) {
+        const placementsData = await placementsRes.json();
+        if (Array.isArray(placementsData.placements)) {
+          const mappedPlacements: Placement[] = placementsData.placements.map((p: any) => ({
+            id: String(p.id),
+            appId: p.application_id || undefined,
+            jobId: p.job_id || undefined,
+            candidateId: p.candidate_id || undefined,
+            name: p.candidate_name,
+            title: p.role_title,
+            clientId: p.client_id || 'c1',
+            start: p.start_date ? String(p.start_date).split('T')[0] : '2026-11-09',
+            salary: Number(p.monthly_salary) || 300000,
+            guarantee: Number(p.guarantee_days) || 90,
+            invoice: p.invoice_status || 'Draft',
+            status: p.status || 'active',
+            leftDay: p.left_day ? Number(p.left_day) : undefined,
+            onboarding: p.onboarding_data || createDefaultOnboarding(p.start_date, p.guarantee_days)
+          }));
+          setPlacements(mappedPlacements);
+          saveStorage('placements', mappedPlacements);
+        }
+      }
+
+      // 7. Fetch live audit logs from Neon Postgres
+      const logsRes = await fetch(`${NEON_ATS_API}/admin/logs`);
+      if (logsRes.ok) {
+        const logsData = await logsRes.json();
+        if (Array.isArray(logsData.logs)) {
+          const mappedLogs: ActivityLogItem[] = logsData.logs.map((l: any) => ({
+            t: l.created_at ? new Date(l.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            m: l.message
+          }));
+          setActivityLogs(mappedLogs);
+          saveStorage('activityLogs', mappedLogs);
+        }
+      }
+    } catch (err) {
+      console.warn('[Neon Sync] Background live fetch notice:', err);
+    }
   }, []);
+
+  useEffect(() => {
+    syncFromNeon();
+  }, [syncFromNeon]);
 
   // Sync to live local storage for optimistic offline resilience
   useEffect(() => saveStorage('clients', clients), [clients]);
@@ -778,6 +844,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       onboarding: defaultOnboarding
     };
     setPlacements(prev => [newPlacement, ...prev]);
+
+    // Persist to Neon Serverless Postgres E2E
+    apiClient.neonFunctions.createPlacement(newPlacement).catch(err => {
+      console.warn('[Neon Sync] Placement persistence notice:', err);
+    });
 
     logActivity(`Candidate placed: ${c.name} as ${j.title}. Onboarding milestones initialized.`);
     addStoredNotification({
@@ -1746,7 +1817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newDriveItems: DriveLogItem[] = [];
     let updatedCands = [...candidates];
 
-    batch.forEach((item, index) => {
+    batch.forEach((item: any, index: number) => {
       const targetJob = openRoles[index % openRoles.length];
       let candObj = updatedCands.find(c => c.email.toLowerCase() === item.e.toLowerCase());
 
@@ -2163,20 +2234,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { status: 'success', evaluation, session: updatedSession };
   };
 
-  // Reset all to sample defaults
+  // Reset all to fresh live state from Neon Serverless Postgres
   const resetAllData = () => {
-    setClients(INITIAL_CLIENTS);
-    setJobs(INITIAL_JOBS);
-    setCandidates(INITIAL_CANDIDATES);
-    setApplications(INITIAL_APPLICATIONS);
-    setPlacements(INITIAL_PLACEMENTS);
-    setDriveLogs(INITIAL_DRIVE_LOGS);
-    setActivityLogs(INITIAL_ACTIVITY_LOGS);
+    try {
+      localStorage.clear();
+    } catch {}
+    setClients([]);
+    setJobs([]);
+    setCandidates([]);
+    setApplications([]);
+    setPlacements([]);
+    setDriveLogs([]);
+    setActivityLogs([]);
     setDriveConnected(true);
     setSheetLogging(true);
     setFormBatchIndex(0);
-    localStorage.clear();
-    showToast('All state reset to prototype defaults.');
+    syncFromNeon();
+    showToast('All cached storage purged. Resynced live from Neon Serverless Postgres.');
   };
 
   return (
@@ -2258,7 +2332,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         careerBranding,
         updateCareerBranding,
         resetCareerBranding,
-        resetAllData
+        resetAllData,
+        refreshData: syncFromNeon
       }}
     >
       {children}
